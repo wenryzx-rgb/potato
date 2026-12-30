@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Картошка</title>
+<meta name="claude:search" content="Сайт, который делает фото «снятым на картошку»: загружаешь картинку, выбираешь степень порчи и скачиваешь результат. Photo quality ruiner, potato filter.">
+<style>
+:root{--bg:#f1e2bd;--card:#e6d09b;--ink:#35230f;--acc:#8a5a1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#20170d;--card:#2f2213;--ink:#f1ddaa;--acc:#dca748;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#20170d;--card:#2f2213;--ink:#f1ddaa;--acc:#dca748;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Verdana,sans-serif;text-align:center}
+main{max-width:480px;margin:auto;padding:32px 16px}
+h1{font:900 clamp(2.5rem,14vw,4.5rem)/1 "Arial Black",Impact,sans-serif;margin:0 0 8px;color:var(--acc)}
+#drop{display:block;background:var(--card);border:3px dashed var(--acc);border-radius:48% 52% 45% 55%/55% 48% 52% 45%;padding:56px 24px;margin:24px 0;cursor:pointer}
+#drop:focus-within,#drop.over{border-style:solid}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+img{max-width:100%;border-radius:8px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+button{font:inherit;font-weight:bold;padding:12px 20px;margin:6px;border:2px solid var(--acc);border-radius:99px;background:var(--acc);color:var(--bg);cursor:pointer}
+button.alt{background:none;color:var(--ink)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Картошка</h1>
+<p>Сделай фото так, будто его снимали на картошку.</p>
+<label id="drop"><input type="file" id="file" accept="image/*"><b>Загрузить фото</b><br>или перетащи его сюда</label>
+<p id="msg" role="status"></p>
+<section id="result" hidden>
+<img id="out" alt="Испорченное фото">
+<p><label for="power">Степень картошки</label><input type="range" id="power" min="1" max="10" value="6"></p>
+<button id="save" hidden>Скачать</button><button class="alt" id="reset">Убрать фото</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let source=null,dl=null;
+function render(){
+  if(!source)return;
+  const p=+$('power').value,w=source.naturalWidth,h=source.naturalHeight;
+  const fit=Math.min(1,1200/Math.max(w,h)),W=Math.max(1,Math.round(w*fit)),H=Math.max(1,Math.round(h*fit));
+  const small=document.createElement('canvas');
+  small.width=Math.max(8,Math.round(W/(1+p*.9)));
+  small.height=Math.max(8,Math.round(H/(1+p*.9)));
+  const s=small.getContext('2d');
+  s.fillStyle='#fff';s.fillRect(0,0,small.width,small.height);
+  s.drawImage(source,0,0,small.width,small.height);
+  const tiny=new Image();
+  tiny.onload=()=>{
+    const big=document.createElement('canvas');big.width=W;big.height=H;
+    big.getContext('2d').drawImage(tiny,0,0,W,H);
+    $('out').src=big.toDataURL('image/jpeg',.8);
+  };
+  tiny.src=small.toDataURL('image/jpeg',Math.max(.02,.5-p*.048));
+}
+function load(f){
+  if(!f)return;
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{source=img;URL.revokeObjectURL(url);$('msg').textContent='';$('drop').hidden=true;$('result').hidden=false;render()};
+  img.onerror=()=>{URL.revokeObjectURL(url);$('msg').textContent='Не получилось открыть файл. Выбери картинку JPG или PNG.'};
+  img.src=url;
+}
+$('file').onchange=e=>load(e.target.files[0]);
+$('power').oninput=render;
+$('reset').onclick=()=>{source=null;$('file').value='';$('result').hidden=true;$('drop').hidden=false};
+addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
+addEventListener('dragleave',()=>$('drop').classList.remove('over'));
+addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');load(e.dataTransfer.files[0])});
+(async()=>{
+  if(window.claude){
+    dl=await window.claude.use('downloads');
+    if(!dl)return;
+  }
+  $('save').hidden=false;
+})();
+$('save').onclick=async()=>{
+  try{
+    const blob=new Blob([Uint8Array.from(atob($('out').src.split(',')[1]),c=>c.charCodeAt(0))],{type:'image/jpeg'});
+    if(dl){await dl.save({filename:'kartoshka.jpg',data:blob});return}
+    const a=document.createElement('a');a.href=$('out').src;a.download='kartoshka.jpg';a.click();
+  }catch(e){$('msg').textContent='Не сохранилось. Зажми картинку пальцем и сохрани её.'}
+};
+</script>
+</body>
+</html>
